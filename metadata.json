@@ -1,0 +1,6 @@
+{
+  "name": "TrainFlow TH — Course Training Registration & Approval System",
+  "description": "ระบบลงทะเบียนอบรมและอนุมัติอัตโนมัติระดับองค์กร พร้อม RBAC, Auto Validation, Dashboard วัดผล KPI/SLA และ Audit Log",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
