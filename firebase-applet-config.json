@@ -1,12 +1,9 @@
 {
-  "projectId": "sincere-cab-ntpdm",
-  "appId": "1:996120493966:web:10a93baa0a0e3098e66edf",
-  "apiKey": "AIzaSyBpkQHZH7gu2D5SxkNwospvtQ1qSLOQ4jE",
-  "authDomain": "sincere-cab-ntpdm.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-trainflowthcours-4014978c-e53b-4da8-ac8c-bbd1caa313d5",
-  "storageBucket": "sincere-cab-ntpdm.firebasestorage.app",
-  "messagingSenderId": "996120493966",
-  "measurementId": "",
-  "oAuthClientId": "996120493966-nlloj29lh1usdg70t9bjmcg8bphb2sf1.apps.googleusercontent.com",
-  "recaptchaSiteKey": ""
+  "projectId": "trainflow-th",
+  "appId": "1:293952390105:web:6f5c3947ff14909f2ecfc8",
+  "apiKey": "AIzaSyD46h4CX4_FQ57EUPcAdSXjlB9uvoAdVBM",
+  "authDomain": "trainflow-th.firebaseapp.com",
+  "storageBucket": "trainflow-th.firebasestorage.app",
+  "messagingSenderId": "293952390105",
+  "measurementId": "G-9SVPHH3KLC"
 }
