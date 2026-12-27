@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Download, Check, X, RotateCcw, Eye, ClipboardCheck, Award } from 'lucide-react';
+import { Download, Check, X, RotateCcw, Eye, ClipboardCheck, Award, QrCode } from 'lucide-react';
 import { authFetch } from '../lib/firebase.ts';
 import {
   type AppUser,
@@ -49,6 +49,10 @@ export function AdminDashboardView({
   const [actionBusyId, setActionBusyId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [checkInOpen, setCheckInOpen] = useState(false);
+  const [checkInToken, setCheckInToken] = useState('');
+  const [checkInBusy, setCheckInBusy] = useState(false);
+  const [checkInResult, setCheckInResult] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const filtered = registrations.filter((r) => {
     const matchStatus = statusFilter === 'ALL' || r.status === statusFilter;
@@ -132,6 +136,38 @@ export function AdminDashboardView({
       setFeedback({ type: 'err', text: 'ไม่สามารถดาวน์โหลดไฟล์ CSV ได้' });
     } finally {
       setExporting(false);
+    }
+  };
+
+  const handleCheckIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const token = checkInToken.trim();
+    if (!token) return;
+    setCheckInBusy(true);
+    setCheckInResult(null);
+    try {
+      const res = await authFetch('/api/registrations/check-in', {
+        method: 'POST',
+        body: JSON.stringify({ qrToken: token }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setCheckInResult({ type: 'err', text: data.error || 'ไม่สามารถเช็กอินได้' });
+        return;
+      }
+      const reg = data.registration as RegistrationItem | undefined;
+      setCheckInResult({
+        type: 'ok',
+        text: reg
+          ? `เช็กอินสำเร็จ: ${reg.applicantName} (${reg.regCode})`
+          : 'บันทึกการเช็กอินเรียบร้อยแล้ว',
+      });
+      setCheckInToken('');
+      onRefresh();
+    } catch {
+      setCheckInResult({ type: 'err', text: 'เกิดข้อผิดพลาดในการเชื่อมต่อ' });
+    } finally {
+      setCheckInBusy(false);
     }
   };
 
@@ -248,7 +284,39 @@ export function AdminDashboardView({
             <div className="divide-y divide-slate-100">
               {metrics.courseBreakdown.map((c) => {
                 const pct = c.maxSeats > 0 ? Math.min(Math.round((c.registeredCount / c.maxSeats) * 100), 100) : 0;
-                return (
+                const handleCheckIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const token = checkInToken.trim();
+    if (!token) return;
+    setCheckInBusy(true);
+    setCheckInResult(null);
+    try {
+      const res = await authFetch('/api/registrations/check-in', {
+        method: 'POST',
+        body: JSON.stringify({ qrToken: token }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setCheckInResult({ type: 'err', text: data.error || 'ไม่สามารถเช็กอินได้' });
+        return;
+      }
+      const reg = data.registration as RegistrationItem | undefined;
+      setCheckInResult({
+        type: 'ok',
+        text: reg
+          ? `เช็กอินสำเร็จ: ${reg.applicantName} (${reg.regCode})`
+          : 'บันทึกการเช็กอินเรียบร้อยแล้ว',
+      });
+      setCheckInToken('');
+      onRefresh();
+    } catch {
+      setCheckInResult({ type: 'err', text: 'เกิดข้อผิดพลาดในการเชื่อมต่อ' });
+    } finally {
+      setCheckInBusy(false);
+    }
+  };
+
+  return (
                   <div key={c.courseId} className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
                     <div className="sm:w-2/5 min-w-0">
                       <div className="text-xs font-mono text-slate-500">{c.code}</div>
@@ -321,17 +389,31 @@ export function AdminDashboardView({
             </select>
           </div>
 
-          {isAdmin && (
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={handleExportCsv}
-              disabled={exporting}
-              className="inline-flex items-center justify-center gap-2 px-3.5 py-1.5 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+              onClick={() => {
+                setCheckInToken('');
+                setCheckInResult(null);
+                setCheckInOpen(true);
+              }}
+              className="inline-flex items-center justify-center gap-2 px-3.5 py-1.5 text-sm font-medium text-white bg-[#1E3A5F] hover:bg-[#162C49] rounded-md whitespace-nowrap cursor-pointer"
             >
-              <Download className="w-4 h-4" />
-              {exporting ? 'กำลังส่งออก...' : 'Export CSV'}
+              <QrCode className="w-4 h-4" />
+              เช็กอิน QR
             </button>
-          )}
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                disabled={exporting}
+                className="inline-flex items-center justify-center gap-2 px-3.5 py-1.5 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md whitespace-nowrap cursor-pointer disabled:opacity-50"
+              >
+                <Download className="w-4 h-4" />
+                {exporting ? 'กำลังส่งออก...' : 'Export CSV'}
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="overflow-x-auto">
@@ -369,7 +451,39 @@ export function AdminDashboardView({
                   const canRetryEmail = isAdmin && (reg.status === 'APPROVED' || reg.status === 'REJECTED') && reg.emailStatus !== 'SENT';
                   const canComplete = isAdmin && reg.status === 'APPROVED';
 
-                  return (
+                  const handleCheckIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const token = checkInToken.trim();
+    if (!token) return;
+    setCheckInBusy(true);
+    setCheckInResult(null);
+    try {
+      const res = await authFetch('/api/registrations/check-in', {
+        method: 'POST',
+        body: JSON.stringify({ qrToken: token }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setCheckInResult({ type: 'err', text: data.error || 'ไม่สามารถเช็กอินได้' });
+        return;
+      }
+      const reg = data.registration as RegistrationItem | undefined;
+      setCheckInResult({
+        type: 'ok',
+        text: reg
+          ? `เช็กอินสำเร็จ: ${reg.applicantName} (${reg.regCode})`
+          : 'บันทึกการเช็กอินเรียบร้อยแล้ว',
+      });
+      setCheckInToken('');
+      onRefresh();
+    } catch {
+      setCheckInResult({ type: 'err', text: 'เกิดข้อผิดพลาดในการเชื่อมต่อ' });
+    } finally {
+      setCheckInBusy(false);
+    }
+  };
+
+  return (
                     <tr key={reg.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="py-3 px-4 font-mono text-xs tabular-nums text-slate-700 whitespace-nowrap">
                         {reg.regCode}
@@ -647,6 +761,66 @@ export function AdminDashboardView({
                 ยืนยันปฏิเสธ
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {checkInOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg border border-slate-200 max-w-md w-full p-6">
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="text-base font-semibold text-[#0F172A] flex items-center gap-2">
+                <QrCode className="w-4 h-4 text-[#1E3A5F]" />
+                เช็กอินผู้เข้าอบรมด้วย QR Token
+              </h3>
+              <button
+                type="button"
+                onClick={() => setCheckInOpen(false)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-500 mb-4">
+              กรอกหรือสแกนรหัสเช็กอิน (เช่น <span className="font-mono">TF-XXXX...</span>) เพื่อยืนยันการเข้าร่วมอบรมหน้างาน
+            </p>
+            <form onSubmit={handleCheckIn} className="space-y-4">
+              <input
+                type="text"
+                autoFocus
+                value={checkInToken}
+                onChange={(e) => setCheckInToken(e.target.value)}
+                placeholder="TF-XXXXXXXXXXXXXXXX"
+                className="w-full px-3 py-2 text-sm font-mono uppercase border border-slate-300 rounded-md focus:outline-none focus:border-[#1E3A5F]"
+              />
+              {checkInResult && (
+                <div
+                  className={`p-3 rounded-md border text-xs ${
+                    checkInResult.type === 'ok'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      : 'bg-rose-50 border-rose-200 text-rose-800'
+                  }`}
+                >
+                  {checkInResult.text}
+                </div>
+              )}
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCheckInOpen(false)}
+                  className="px-4 py-2 text-sm border border-slate-300 rounded-md cursor-pointer"
+                >
+                  ปิด
+                </button>
+                <button
+                  type="submit"
+                  disabled={checkInToken.trim().length < 6 || checkInBusy}
+                  className="px-4 py-2 text-sm font-medium text-white bg-[#1E3A5F] hover:bg-[#162C49] rounded-md disabled:opacity-50 cursor-pointer"
+                >
+                  {checkInBusy ? 'กำลังตรวจสอบ...' : 'ยืนยันเช็กอิน'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
