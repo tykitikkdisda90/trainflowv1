@@ -11,6 +11,12 @@ export const createPool = () => {
   if (!global._postgresPool) {
     const connectionString = process.env['DATABASE_URL']?.trim();
     const host = process.env['SQL_HOST']?.trim();
+    const isInternalOrLocalUrl = Boolean(
+      connectionString &&
+        (connectionString.includes('.railway.internal') ||
+          connectionString.includes('localhost') ||
+          connectionString.includes('127.0.0.1')),
+    );
     const useSsl =
       process.env['SQL_SSL'] === 'true' ||
       (Boolean(host) && host !== 'localhost' && host !== '127.0.0.1' && process.env['SQL_SSL'] !== 'false');
@@ -19,7 +25,10 @@ export const createPool = () => {
       connectionString
         ? {
             connectionString,
-            ssl: process.env['SQL_SSL'] === 'false' ? false : { rejectUnauthorized: false },
+            ssl:
+              process.env['SQL_SSL'] === 'false' || (isInternalOrLocalUrl && process.env['SQL_SSL'] !== 'true')
+                ? false
+                : { rejectUnauthorized: false },
             max: 10,
             connectionTimeoutMillis: 15000,
           }
