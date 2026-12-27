@@ -15,6 +15,7 @@ import {
   users,
 } from './src/db/schema.ts';
 import { recordAuditLog } from './src/db/audit.ts';
+import { seedSampleData } from './src/db/seed.ts';
 import { requireAuth, requireRole, type AuthRequest } from './src/middleware/auth.ts';
 import { dispatchApprovalEmail, isEmailProviderConfigured } from './src/lib/email.ts';
 import type { CourseStatus, RegistrationStatus, UserRole } from './src/types.ts';
@@ -1861,6 +1862,17 @@ app.use((err: unknown, req: express.Request, res: express.Response, next: expres
 // --- Vite Dev Middleware / Production Static Assets ---
 
 async function startServer() {
+  try {
+    const seedResult = await seedSampleData({ onlyIfEmpty: true });
+    if (!seedResult.skipped) {
+      console.log(
+        `Seeded ${seedResult.coursesInserted} courses and ${seedResult.registrationsInserted} registrations.`,
+      );
+    }
+  } catch (err) {
+    console.warn('Auto-seed skipped due to database error:', err);
+  }
+
   const isProd = process.env.NODE_ENV === 'production';
 
   if (!isProd) {
