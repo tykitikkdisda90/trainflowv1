@@ -1,4 +1,6 @@
 import express from 'express';
+import helmet from 'helmet';
+import { rateLimit } from 'express-rate-limit';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -28,7 +30,35 @@ const __dirname = path.dirname(__filename);
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    crossOriginEmbedderPolicy: false,
+    crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+  }),
+);
 app.use(express.json({ limit: '1mb' }));
+
+const apiLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 150,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  skip: (req) => req.path === '/health',
+  message: { error: 'มีการเรียกใช้งาน API บ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่อีกครั้ง' },
+});
+
+const registrationWriteLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 30,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'มีการส่งคำขอลงทะเบียนถี่เกินไป กรุณารอสักครู่แล้วลองใหม่อีกครั้ง' },
+});
+
+app.use('/api', apiLimiter);
+app.post('/api/registrations', registrationWriteLimiter);
+app.post('/api/registrations/validate', registrationWriteLimiter);
 
 // Optional CORS support when frontend (e.g. Vercel) calls backend directly across origins
 const allowedOrigins = (process.env.ALLOWED_ORIGIN || '')
@@ -1835,9 +1865,15 @@ app.get('/api/audit-logs', requireAuth, requireRole('ADMIN', 'SUPER_ADMIN'), asy
   }
 });
 
-// Health endpoint without DB startup probe
-app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok' });
+// Health endpoint with live PostgreSQL connectivity check
+app.get('/api/health', async (_req, res) => {
+  try {
+    await db.execute(sql`SELECT 1`);
+    res.json({ status: 'ok', db: 'connected' });
+  } catch (error) {
+    console.error('Health check database probe failed:', error);
+    res.status(503).json({ status: 'error', db: 'disconnected' });
+  }
 });
 
 // Unknown API routes return clean JSON 404
