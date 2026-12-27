@@ -54,7 +54,14 @@ export function AdminDashboardView({
   const [checkInBusy, setCheckInBusy] = useState(false);
   const [checkInResult, setCheckInResult] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
+  const assignedCourseIds = new Set(
+    courses.filter((c) => c.assignedStaffIds?.includes(user.id)).map((c) => c.id),
+  );
+
   const filtered = registrations.filter((r) => {
+    if (user.role === 'STAFF' && !assignedCourseIds.has(r.courseId)) {
+      return false;
+    }
     const matchStatus = statusFilter === 'ALL' || r.status === statusFilter;
     const matchEmail = emailFilter === 'ALL' || r.emailStatus === emailFilter;
     const matchCourse = courseFilter === 'ALL' || String(r.courseId) === courseFilter;

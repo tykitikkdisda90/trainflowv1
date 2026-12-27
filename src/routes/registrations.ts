@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import { db } from '../db/index.ts';
 import { courses, registrations, users } from '../db/schema.ts';
 import { recordAuditLog } from '../db/audit.ts';
@@ -150,16 +150,18 @@ registrationsRouter.get('/registrations', requireAuth, async (req: AuthRequest, 
     const search = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : '';
 
     const conditions = [];
+    let staffHasNoAssignments = false;
 
     if (user.role === 'USER') {
       conditions.push(eq(registrations.userId, user.id));
     } else if (user.role === 'STAFF') {
       const assignedIds = await getAssignedCourseIdsForStaff(user.id);
       if (assignedIds.length === 0) {
-        res.json({ registrations: [], staffHasNoAssignments: true });
-        return;
+        staffHasNoAssignments = true;
+        conditions.push(eq(registrations.userId, user.id));
+      } else {
+        conditions.push(or(inArray(registrations.courseId, assignedIds), eq(registrations.userId, user.id)));
       }
-      conditions.push(inArray(registrations.courseId, assignedIds));
     }
 
     if (statusFilter && statusFilter !== 'ALL') {
@@ -246,6 +248,7 @@ registrationsRouter.get('/registrations', requireAuth, async (req: AuthRequest, 
       : rows;
 
     res.json({
+      staffHasNoAssignments,
       registrations: filtered.map((r) => ({
         ...r,
         reviewedByName: r.reviewedBy ? actorNameMap.get(r.reviewedBy) ?? null : null,
